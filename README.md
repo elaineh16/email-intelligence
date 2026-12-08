@@ -87,7 +87,7 @@ Development is paused. The collector is in operation on staging; the runbook is 
 | Webhook receiver and worker | Live on staging ([docs/03](docs/03-phase3-webhooks.md)) |
 | Hourly reconciliation | Live, runs unattended at minute 17 |
 | Backups | Daily encrypted dump on the server; copied daily to the operator's PC; restore drill passes |
-| Alerting | Watchdog runs every 10 min. Telegram delivery needs a bot token and chat id in the staging `.env` (not yet configured) |
+| Alerting | Watchdog runs every 10 min. Telegram delivery configured and tested |
 | Link to click-tracking data (Phase 5) | Deferred |
 | Private dashboard and reports (Phase 6) | Deferred |
 
@@ -99,13 +99,12 @@ Development is paused. The collector is in operation on staging; the runbook is 
 | Messages / hard-bounce addresses | 622 / 276 |
 | Verification | Logs API and database matched exactly for 2026-12-04 onward (1,261 = 1,261); all 10 webhook events found in the Logs API; 0 duplicate event keys |
 | Latest backup | 2026-12-08 11:34 UTC, 222 KB, encrypted; restore drill passed (1,265 events, 276 view rows) |
-| Alerting | Watchdog drilled for sync failure, receiver down and stale backup; Telegram bot `@email_intelligence_bot` created, chat id pending |
+| Alerting | Watchdog drilled for sync failure, receiver down and stale backup; Telegram alerts to `@email_intelligence_bot` configured and delivery tested (a drill alert and an all-clear) |
 | Reboot | PM2 resurrect enabled and verified on an isolated instance; a real server reboot has not been done |
 
 ### Deferred work and known risks
 - phpList blacklist sync of the 276 hard bounces, required **before** the second send to the existing list (no phpList writes without approval).
 - Tag messages as campaign vs staff mail before building reports (the Mailgun domain also carries staff mail).
-- Finish Telegram alerts: add `ALERT_TELEGRAM_CHAT_ID` to the staging `api/.env`, then send a test alert.
 - Copy the GPG private key (fingerprint `1B62245194BC59438CCC0BD825727EEA3E457FE1`) to a password manager; without it backups cannot be decrypted.
 - Off-server backups need the operator's PC to be on (the watchdog flags more than 72 h without a copy).
 - The watchdog runs on the server it monitors, so a whole-server outage is not reported.
