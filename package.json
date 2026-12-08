@@ -7,7 +7,9 @@
   "scripts": {
     "migrate": "node --env-file=.env src/migrate.ts",
     "import": "node --env-file=.env src/import.ts",
-    "test": "node --test test/"
+    "receiver": "node --env-file=.env src/receiver.ts",
+    "worker": "node --env-file=.env src/worker.ts",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "mysql2": "^3.11.0"

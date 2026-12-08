@@ -23,11 +23,14 @@ export function dbConfig() {
 }
 
 export function createPool() {
-  return mysql.createPool({
+  const pool = mysql.createPool({
     ...dbConfig(),
     connectionLimit: 4,
     // Without FOUND_ROWS, ON DUPLICATE KEY UPDATE id=id reports 0 affected rows for
     // duplicates, so affectedRows is exactly the number of newly inserted rows.
     flags: ['-FOUND_ROWS'],
   });
+  // Keep DEFAULT CURRENT_TIMESTAMP and NOW() in UTC regardless of the server's time zone.
+  pool.on('connection', (c: any) => c.query("SET time_zone = '+00:00'"));
+  return pool;
 }
