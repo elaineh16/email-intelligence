@@ -83,6 +83,18 @@ const server = createServer(async (req, res) => {
       try { await pool.query('SELECT 1'); return send(res, 200, { status: 'ok' }); }
       catch { return send(res, 503, { status: 'db_unavailable' }); }
     }
+    // Loopback-only (not proxied by nginx): 503 if the hourly reconcile has not succeeded for 3 h, for monitors.
+    if (req.method === 'GET' && path === '/healthz/sync') {
+      try {
+        const [rows]: any = await pool.query(
+          `SELECT status, consecutive_failures, TIMESTAMPDIFF(MINUTE, updated_at, UTC_TIMESTAMP(3)) age_min
+           FROM mailgun_sync_state WHERE job_key = 'reconcile|hourly'`);
+        const r = rows[0];
+        const stale = !r || r.age_min > 180 || r.consecutive_failures >= 3;
+        return send(res, stale ? 503 : 200, { status: stale ? 'stale' : 'ok', last_status: r?.status ?? null, age_minutes: r?.age_min ?? null,
+          consecutive_failures: r?.consecutive_failures ?? null });
+      } catch { return send(res, 503, { status: 'db_unavailable' }); }
+    }
     return send(res, 404, { error: 'not found' });
   } catch (e) {
     log('error', 'unhandled', { error: String((e as Error).message).slice(0, 200) });
