@@ -79,14 +79,23 @@ See [docs/03-phase3-webhooks.md](docs/03-phase3-webhooks.md).
 
 ## Status
 
-| Phase | State |
+Development is paused. The collector is in operation on staging; the runbook is [docs/05-operations.md](docs/05-operations.md).
+
+| Area | State |
 |---|---|
-| 1. Assessment and plan | Done ([docs/01](docs/01-assessment-and-plan.md)) |
-| 2. Historical import | Done ([docs/02](docs/02-phase2-evidence.md)) |
-| 3. Webhook receiver | Live on staging ([docs/03](docs/03-phase3-webhooks.md)) |
-| 4. Hourly reconciliation | Live on staging. Backup/restore drill and alert channel still open |
-| 5. Link to click-tracking data | Not started |
-| 6. Private dashboard and reports | Not started |
+| Historical import | Done ([docs/02](docs/02-phase2-evidence.md)) |
+| Webhook receiver and worker | Live on staging ([docs/03](docs/03-phase3-webhooks.md)) |
+| Hourly reconciliation | Live, runs unattended at minute 17 |
+| Backups | Daily encrypted dump on the server; copied daily to the operator's PC; restore drill passes |
+| Alerting | Watchdog runs every 10 min. Telegram delivery needs a bot token and chat id in the staging `.env` (not yet configured) |
+| Link to click-tracking data (Phase 5) | Deferred |
+| Private dashboard and reports (Phase 6) | Deferred |
+
+### Deferred work and known gaps
+- phpList blacklist sync of hard bounces, required **before** the second send to the existing list.
+- Tag messages as campaign vs staff mail before building reports.
+- Telegram alert channel configuration; off-server backups depend on the operator's PC being on.
+- A full server reboot has not been tested; PM2 is enabled to resurrect the apps at boot.
 
 ## Privacy and security
 

@@ -65,6 +65,46 @@ module.exports = {
       log_date_format: "YYYY-MM-DD HH:mm:ss Z",
       out_file: "/var/www/mail-api.gamblinggala.com/api/logs/reconcile.out.log",
       error_file: "/var/www/mail-api.gamblinggala.com/api/logs/reconcile.err.log"
+    },
+    {
+      name: "mail-api-backup",
+      script: "/usr/bin/node",
+      args: "--env-file=.env src/backup.ts",
+      interpreter: "none",
+      cwd: "/var/www/mail-api.gamblinggala.com/api",
+
+      // One-shot daily encrypted dump at 02:40 server time.
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: false,
+      cron_restart: "40 2 * * *",
+
+      env: { NODE_ENV: "production" },
+
+      merge_logs: true,
+      log_date_format: "YYYY-MM-DD HH:mm:ss Z",
+      out_file: "/var/www/mail-api.gamblinggala.com/api/logs/backup.out.log",
+      error_file: "/var/www/mail-api.gamblinggala.com/api/logs/backup.err.log"
+    },
+    {
+      name: "mail-api-watchdog",
+      script: "/usr/bin/node",
+      args: "--env-file=.env src/watchdog.ts",
+      interpreter: "none",
+      cwd: "/var/www/mail-api.gamblinggala.com/api",
+
+      // One-shot health check every 10 minutes; sends a Telegram alert when something needs attention.
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: false,
+      cron_restart: "*/10 * * * *",
+
+      env: { NODE_ENV: "production" },
+
+      merge_logs: true,
+      log_date_format: "YYYY-MM-DD HH:mm:ss Z",
+      out_file: "/var/www/mail-api.gamblinggala.com/api/logs/watchdog.out.log",
+      error_file: "/var/www/mail-api.gamblinggala.com/api/logs/watchdog.err.log"
     }
   ]
 };
