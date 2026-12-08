@@ -1,8 +1,95 @@
 # email-intelligence
 
-Standalone Mailgun email event collection, retention and analytics service (MySQL).
-Separate from the casino API and the mail server.
+Standalone Mailgun email event collection, retention and analytics service, backed by its own MySQL database.
+It is separate from the casino API and the mail server: it only reads from Mailgun and writes to its own database.
 
-**Status:** Phase 2 (historical importer) and Phase 3 (webhook receiver, live on staging) done. See [docs/](docs/).
+Mailgun keeps logs for about 5 days on this account. This service stores every event permanently so that delivery,
+bounce, open and click history can be searched, reported on and used to keep bad addresses out of future sends.
 
-Secrets (Mailgun API key, webhook signing key, DB credentials) are never committed; use a local `.env` (git-ignored).
+## How it works
+
+```
+Mailgun ──webhook──▶ nginx ──▶ receiver ──▶ mailgun_webhook_receipts ──▶ worker ──▶ mailgun_events
+Mailgun Logs API ──▶ import (one-off backfill)  ─────────────────────────────────▶ mailgun_events
+Mailgun Logs API ──▶ reconcile (hourly, incremental safety net) ─────────────────▶ mailgun_events
+```
+
+| Component | File | Purpose |
+|---|---|---|
+| Receiver | `src/receiver.ts` | Public `POST /webhooks/mailgun`. Verifies the HMAC signature with the webhook signing key, stores the raw receipt, replies 200 fast. Also `GET /healthz`, and a loopback-only `GET /healthz/sync`. |
+| Worker | `src/worker.ts` | Turns stored receipts into events, with retry and exponential backoff (gives up after 8 attempts). |
+| Importer | `src/import.ts` | Backfills history from the Mailgun Logs API. Resumable, idempotent. |
+| Reconcile | `src/reconcile.ts` | Hourly incremental pull. Reads from the last checkpoint minus a 2 h overlap, inserts only events not already stored, and logs any the webhook missed. |
+| Bounce export | `src/export-bounces.ts` | Writes the hard-bounce list to a CSV. |
+| Migrations | `src/migrate.ts`, `migrations/` | Ordered SQL migrations, tracked in `schema_migrations`. |
+
+**No duplicates:** every event has a unique `event_key` (the Mailgun event id, identical in webhooks and the Logs API),
+and inserts are idempotent, so webhook, import and reconcile can all overlap safely. Raw events are never deleted.
+
+## Failed-address list
+
+The hard-bounce list is the database view `v_hard_bounces` (one row per recipient and sending domain).
+There is no web UI yet. See [docs/04-bounce-list.md](docs/04-bounce-list.md) for queries and the CSV export.
+
+```sql
+SELECT recipient, sending_domain, last_failed_at, last_smtp_code, last_reason
+FROM v_hard_bounces ORDER BY last_failed_at DESC;
+```
+
+## Requirements
+
+- Node.js 22.18 or newer (TypeScript files run directly, no build step)
+- MySQL 8
+- A Mailgun EU API key (read access to logs is enough) and the Mailgun webhook signing key
+
+## Configuration
+
+Copy `.env.example` to `.env` (git-ignored) and fill in:
+
+| Variable | Meaning |
+|---|---|
+| `MAILGUN_API_BASE` | `https://api.eu.mailgun.net` |
+| `MAILGUN_API_KEY` | Mailgun API key (Logs API reads). Never used to verify webhooks. |
+| `MAILGUN_WEBHOOK_SIGNING_KEY` | HTTP webhook signing key, used to verify webhook signatures |
+| `DATABASE_URL` | `mysql://user:password@host:3306/email_intelligence` (or `DB_HOST`, `DB_USER`, ... individually) |
+| `HOST`, `PORT` | Receiver bind address (default `127.0.0.1:3020`) |
+
+Secrets are never committed.
+
+## Usage
+
+```bash
+npm install
+npm run migrate                      # create/upgrade tables
+npm test                             # unit tests
+
+node --env-file=.env src/import.ts --start "2026-12-02" --end "2026-12-08"   # backfill (add --dry-run to preview)
+node --env-file=.env src/receiver.ts                                          # webhook receiver
+node --env-file=.env src/worker.ts                                            # receipt processor
+node --env-file=.env src/reconcile.ts                                         # one incremental pull (schedule hourly)
+node --env-file=.env src/export-bounces.ts --domain mg.grandvegas.eu          # CSV to exports/
+```
+
+## Deployment (staging)
+
+Runs under PM2 at `/var/www/mail-api.gamblinggala.com/api` behind nginx and TLS, following the layout of the other sites
+on the staging server. `deploy/staging/ecosystem.config.js` defines three apps: `mail-api-receiver`, `mail-api-worker` and
+`mail-api-reconcile` (cron at minute 17 of every hour). Only `/webhooks/mailgun` and `/healthz` are exposed publicly.
+See [docs/03-phase3-webhooks.md](docs/03-phase3-webhooks.md).
+
+## Status
+
+| Phase | State |
+|---|---|
+| 1. Assessment and plan | Done ([docs/01](docs/01-assessment-and-plan.md)) |
+| 2. Historical import | Done ([docs/02](docs/02-phase2-evidence.md)) |
+| 3. Webhook receiver | Live on staging ([docs/03](docs/03-phase3-webhooks.md)) |
+| 4. Hourly reconciliation | Live on staging. Backup/restore drill and alert channel still open |
+| 5. Link to click-tracking data | Not started |
+| 6. Private dashboard and reports | Not started |
+
+## Privacy and security
+
+- The database holds recipient addresses and subjects (never message bodies). Treat it as personal data; keep access restricted.
+- Webhooks are accepted only with a valid signature inside a 6-hour timestamp window; replayed tokens are ignored.
+- The admin/reporting surface, when built, must stay private. No live Mailgun settings or DNS are changed by this code.
