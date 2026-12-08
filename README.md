@@ -91,11 +91,27 @@ Development is paused. The collector is in operation on staging; the runbook is 
 | Link to click-tracking data (Phase 5) | Deferred |
 | Private dashboard and reports (Phase 6) | Deferred |
 
-### Deferred work and known gaps
-- phpList blacklist sync of hard bounces, required **before** the second send to the existing list.
-- Tag messages as campaign vs staff mail before building reports.
-- Telegram alert channel configuration; off-server backups depend on the operator's PC being on.
-- A full server reboot has not been tested; PM2 is enabled to resurrect the apps at boot.
+### Operational snapshot (2026-12-08)
+| Item | Value |
+|---|---|
+| Last successful sync | 11:17 UTC, checkpoint 11:15 (hourly at minute 17, unattended) |
+| Events stored | 1,265 (accepted 622, delivered 342, failed 301); 1,253 imported, 10 by webhook, 2 recovered by reconcile |
+| Messages / hard-bounce addresses | 622 / 276 |
+| Verification | Logs API and database matched exactly for 2026-12-04 onward (1,261 = 1,261); all 10 webhook events found in the Logs API; 0 duplicate event keys |
+| Latest backup | 2026-12-08 11:34 UTC, 222 KB, encrypted; restore drill passed (1,265 events, 276 view rows) |
+| Alerting | Watchdog drilled for sync failure, receiver down and stale backup; Telegram bot `@email_intelligence_bot` created, chat id pending |
+| Reboot | PM2 resurrect enabled and verified on an isolated instance; a real server reboot has not been done |
+
+### Deferred work and known risks
+- phpList blacklist sync of the 276 hard bounces, required **before** the second send to the existing list (no phpList writes without approval).
+- Tag messages as campaign vs staff mail before building reports (the Mailgun domain also carries staff mail).
+- Finish Telegram alerts: add `ALERT_TELEGRAM_CHAT_ID` to the staging `api/.env`, then send a test alert.
+- Copy the GPG private key (fingerprint `1B62245194BC59438CCC0BD825727EEA3E457FE1`) to a password manager; without it backups cannot be decrypted.
+- Off-server backups need the operator's PC to be on (the watchdog flags more than 72 h without a copy).
+- The watchdog runs on the server it monitors, so a whole-server outage is not reported.
+- Mailgun keeps 5 days of logs, so events lost for longer than that cannot be recovered.
+- `opened`, `clicked`, `unsubscribed` and `complained` events have not yet been seen live.
+- Phase 5 (PHP click-tracking link) and Phase 6 (private dashboard) are not started.
 
 ## Privacy and security
 
