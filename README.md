@@ -110,7 +110,7 @@ Development is paused. The collector is in operation on staging; the runbook is 
 - The watchdog runs on the server it monitors, so a whole-server outage is not reported.
 - Mailgun keeps 5 days of logs, so events lost for longer than that cannot be recovered.
 - `opened`, `clicked`, `unsubscribed` and `complained` events have not yet been seen live.
-- Round 2 sending via `list.91dou.com` is set up and tested but phpList is not switched to it yet: [docs/06](docs/06-list91dou-round2.md).
+- phpList now sends through the `list.91dou.com` relay (switched 2026-12-09, campaign 24 suspended): [docs/06](docs/06-list91dou-round2.md).
 - Phase 5 (PHP click-tracking link) and Phase 6 (private dashboard) are not started.
 
 ## Privacy and security

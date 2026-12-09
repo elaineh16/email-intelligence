@@ -39,8 +39,8 @@ phpList's own limits still apply (`MAILQUEUE_BATCH_SIZE` 50 per `MAILQUEUE_BATCH
 4. Blacklist `hard` addresses in phpList (reviewed SQL after a fresh dump; needs explicit approval, like the Mailgun list). Never blacklist `blocked`, `full` or `soft`.
 5. Stop and investigate if a batch shows more than about 2% hard bounces, any `blocked` class, or complaints.
 
-## Switching phpList to this relay (not done yet)
-`deploy/list91dou/phplist-cutover.sh dry-run | apply | rollback`, run on the mail server. It changes only `smtp.php` (login from the root-only
+## phpList is switched to this relay (done 2026-12-09 13:30 UTC)
+Done with `deploy/list91dou/phplist-cutover.sh apply`; roll back with `rollback` (restores the newest `smtp.php` backup) and restart the web container. It changes only `smtp.php` (login from the root-only
 file `/root/list91dou/relay.credentials`) and restarts the phpList web container. It is global: every campaign then uses this relay until rolled back.
 In phpList Configure also set: envelope/bounce address `bounce@list.91dou.com`; From and Reply-To for the 91dou brand; optionally the bounce mailbox
 (`list.91dou.com`, POP3 over SSL, port 995, user `bounce@list.91dou.com`, password in the credentials file). Native phpList bounce processing was not
@@ -54,3 +54,11 @@ run; the harvester is the tested path. Do a seed test to several providers after
 - The `Received` header of delivered mail shows the phpList host name (`mail.grandvegas.eu`); say if that should be hidden.
 - Tracked links still go through `news.91dou.com`; check the one-click unsubscribe header on a real campaign.
 - Harvest data lives only on the server; mail logs rotate after about 4 weeks, so keep `failures.csv` (it is cumulative).
+
+## Cutover record (2026-12-09)
+- Campaign 24 (about 10,000 recipients, 900 sent via Mailgun) was suspended first so the unverified remainder does not go out through the new IP. Resume or re-create it only after MillionVerifier filtering.
+- `smtp.php` now points at `list.91dou.com:587` (login `phplist@list.91dou.com`). phpList defaults changed: `message_envelope` and `bounce_address` = `bounce@list.91dou.com`; `message_from_address` = `news@list.91dou.com`; `campaignfrom_default` = `news@list.91dou.com Gambling Gala`.
+- Backups on the mail server: `/srv/phplist/backups/pre-relay-switch-20261209T133015Z/` (full phpList DB dump, `smtp.php`, `config.php`) and `pre-list91dou-20261209T133048Z/` (`smtp.php`).
+- Test: PHPMailer inside the phpList container sent a mail through the relay (client = phpList host, login accepted, DKIM `d=list.91dou.com`, delivered to the approved test address).
+- Existing draft/sent campaigns keep their own From; any campaign whose From is not on `list.91dou.com` will fail DMARC alignment through this relay. Check From on every new campaign.
+- Rollback to Mailgun: `phplist-cutover.sh` cannot restore the DB defaults; restore `smtp.php` from the backup folder and set From/envelope back (old values: From `news@news.91dou.com`, no envelope or bounce address row).
